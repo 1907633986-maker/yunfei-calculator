@@ -119,6 +119,12 @@
       }
       .seg button[aria-pressed="true"] small{ color:var(--accent); }
       .row2{ display:grid; grid-template-columns:minmax(0,1fr) 108px; gap:8px; }
+      .dims{ display:grid; grid-template-columns:1fr 1fr 1fr 108px; gap:8px; }
+      .dims .dim span{ display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px; }
+      @media (max-width:700px){
+        .dims{ grid-template-columns:1fr 1fr 1fr; }
+        .dims select{ grid-column:1 / -1; }
+      }
       input[type="number"], select{
         width:100%;
         min-height:48px;
@@ -298,7 +304,21 @@
               <input type="number" id="volume" inputmode="decimal" min="0" step="any" placeholder="不填就不判断轻泡" />
               <span class="unit">m³</span>
             </div>
-            <div class="hint">填了体积，会先算 实际重量 ÷ 体积：小于 333 kg/m³ 就是轻泡货物，改按 333 × 体积 算计费重量。</div>
+            <div class="hint">填了体积，会先算 实际重量 ÷ 体积：小于 333 kg/m³ 就是轻泡货物，改按 333 × 体积 算计费重量。不知道体积的话，在下面填长、宽、高，体积会自动算出来。</div>
+          </div>
+
+          <div class="field">
+            <span class="lab">长 × 宽 × 高（可选，自动算体积）</span>
+            <div class="dims">
+              <label class="dim"><span>长</span><input type="number" id="dimL" inputmode="decimal" min="0" step="any" /></label>
+              <label class="dim"><span>宽</span><input type="number" id="dimW" inputmode="decimal" min="0" step="any" /></label>
+              <label class="dim"><span>高</span><input type="number" id="dimH" inputmode="decimal" min="0" step="any" /></label>
+              <select id="dimUnit" aria-label="长宽高单位">
+                <option value="cm" selected>厘米 cm</option>
+                <option value="m">米 m</option>
+              </select>
+            </div>
+            <div class="hint" id="dimHint">三个都填上，体积会自动算出来填到上面；也可以直接在上面填体积。</div>
           </div>
 
           <div class="field">
@@ -372,6 +392,7 @@
             <li><b>整批按吨：</b>吨以下算到 100 千克，尾数四舍五入。比如 5.54 吨 → 5.5 吨，5.56 吨 → 5.6 吨。</li>
             <li><b>零担按千克：</b>最少 1 千克，不足 1 千克的部分四舍五入。</li>
             <li><b>轻泡货物：</b>实际重量 ÷ 体积 &lt; 333 kg/m³，说明货又轻又占地方，计费重量改成 333 × 体积。</li>
+            <li><b>体积不会算：</b>体积（m³）= 长 × 宽 × 高。长宽高是厘米时，乘出来再除以 1,000,000；是米时直接相乘。在下面填好长、宽、高，体积会自动算好填到体积那一栏。</li>
             <li><b>计费里程：</b>不足 1 公里的部分进整为 1 公里。</li>
             <li><b>最终运费：</b>四舍五入，保留到整数元。</li>
           </ul>
@@ -486,6 +507,34 @@
         else { box.textContent = ''; box.classList.remove('show'); }
       }
 
+      var volumeFromDims = false;
+      // 长宽高 → 体积：三个都填上就自动算，填到体积那一栏
+      function calcVolumeFromDims(){
+        var l = num('dimL'), w = num('dimW'), h = num('dimH');
+        var hint = $('dimHint');
+        if (l === null || w === null || h === null){
+          if (volumeFromDims){ $('volume').value = ''; volumeFromDims = false; }
+          if (hint) hint.textContent = '三个都填上，体积会自动算出来填到上面；也可以直接在上面填体积。';
+          return;
+        }
+        if (l <= 0 || w <= 0 || h <= 0){
+          if (volumeFromDims){ $('volume').value = ''; volumeFromDims = false; }
+          if (hint) hint.textContent = '长、宽、高都要填大于 0 的数字。';
+          return;
+        }
+        var unit = $('dimUnit').value;
+        var v = unit === 'cm' ? l * w * h / 1000000 : l * w * h;
+        var rounded = Number(v.toFixed(6));
+        $('volume').value = rounded;
+        volumeFromDims = true;
+        if (hint) hint.textContent = '体积已自动算出：' + fmt(rounded, 3) + ' m³（' + fmt(l, 2) + ' × ' + fmt(w, 2) + ' × ' + fmt(h, 2) + ' ' + (unit === 'cm' ? '厘米' : '米') + '），已填到上面。';
+      }
+      function clearDims(){
+        $('dimL').value = ''; $('dimW').value = ''; $('dimH').value = '';
+        $('dimUnit').value = 'cm'; volumeFromDims = false;
+        $('dimHint').textContent = '三个都填上，体积会自动算出来填到上面；也可以直接在上面填体积。';
+      }
+
       function calculate(){
         var w = num('weight');
         var unit = $('weightUnit').value;
@@ -538,6 +587,13 @@
           steps.push({ t: '判断轻泡货物：未填体积，跳过',
             d: '没有填体积，就不判断轻泡，直接按实际重量 <b>' + fmt(actualKg) + ' kg</b> 计费。' });
           lines.push('轻泡判断：未填体积，按实际重量计费');
+        }
+
+        // 体积是长宽高算出来的，复制的计算过程里写清楚来源
+        if (volumeFromDims && vol !== null){
+          var dl = num('dimL'), dw = num('dimW'), dh = num('dimH');
+          var du = $('dimUnit').value;
+          lines.push('体积：由长 ' + fmt(dl, 2) + ' × 宽 ' + fmt(dw, 2) + ' × 高 ' + fmt(dh, 2) + '（' + (du === 'cm' ? '厘米' : '米') + '）算出 = ' + fmt(vol, 3) + ' m³');
         }
 
         // 第 3 步：计费重量取整
@@ -608,6 +664,7 @@
       }
 
       function fillTest(n){
+        clearDims();
         if (n === 1){
           setType('lingdan'); setGrade(1);
           $('weight').value = 500; $('weightUnit').value = 'kg';
@@ -659,6 +716,7 @@
       $('resetBtn').addEventListener('click', function(){
         $('weight').value = ''; $('volume').value = ''; $('distance').value = '';
         $('rate').value = ''; $('other').value = '';
+        clearDims();
         setGrade(1);
         showError('');
         $('finalAmount').textContent = '—';
@@ -681,6 +739,12 @@
           document.body.removeChild(ta);
         }
       });
+
+      ['dimL', 'dimW', 'dimH'].forEach(function(id){
+        $(id).addEventListener('input', calcVolumeFromDims);
+      });
+      $('dimUnit').addEventListener('change', calcVolumeFromDims);
+      $('volume').addEventListener('input', function(){ volumeFromDims = false; });
 
       // 打开页面先按测试 1 算一次，方便直接截图
       setType('lingdan');
