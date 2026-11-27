@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>柯冬云的运费计算器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#eef3f1;
+        --surface:#ffffff;
+        --surface-2:#f6f9f7;
+        --ink:#15242a;
+        --muted:#5a6d73;
+        --line:#d8e2de;
+        --accent:#0c7a5f;
+        --accent-ink:#ffffff;
+        --accent-soft:#e2f2ec;
+        --warn-bg:#fdf3e3;
+        --warn-line:#eec27f;
+        --warn-ink:#7a5210;
+        --panel:#14262c;
+        --panel-ink:#f2f7f5;
+        --panel-muted:#a9beb8;
+        --gold:#f5b93f;
+        --danger:#b3372a;
+        --shadow:0 10px 30px rgba(21,36,42,.08);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0e1518;
+          --surface:#182226;
+          --surface-2:#1e2b30;
+          --ink:#edf4f1;
+          --muted:#9db1b6;
+          --line:#2b3c41;
+          --accent:#2cb48d;
+          --accent-ink:#08130f;
+          --accent-soft:#173b31;
+          --warn-bg:#3a2d14;
+          --warn-line:#7a5d22;
+          --warn-ink:#f0d48a;
+          --panel:#0a1114;
+          --panel-ink:#f2f7f5;
+          --panel-muted:#93a8a2;
+          --gold:#f5b93f;
+          --danger:#ff9a8a;
+          --shadow:0 10px 30px rgba(0,0,0,.35);
+        }
+      }
+      html{ -webkit-text-size-adjust:100%; }
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+        line-height:1.6;
+      }
+      .num{ font-variant-numeric:tabular-nums; }
+      .wrap{ max-width:1080px; margin:0 auto; padding:20px 16px 48px; }
+
+      /* ---------- 页头 ---------- */
+      header{ padding:14px 2px 20px; }
+      header h1{
+        margin:0;
+        font-size:clamp(28px,5.5vw,40px);
+        font-weight:900;
+        letter-spacing:.01em;
+        line-height:1.25;
+      }
+      header p{ margin:8px 0 0; color:var(--muted); font-size:15px; max-width:36em; }
+      header p b{ color:var(--ink); }
+
+      /* ---------- 布局 ---------- */
+      .grid{ display:grid; grid-template-columns:1fr; gap:16px; align-items:start; }
+      @media (min-width:900px){
+        .grid{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); }
+        .result-card{ position:sticky; top:16px; }
+      }
+      .card{
+        background:var(--surface);
+        border:1px solid var(--line);
+        border-radius:16px;
+        box-shadow:var(--shadow);
+        padding:20px;
+      }
+      .card h2{ margin:0 0 4px; font-size:18px; font-weight:900; }
+      .card .sub{ margin:0 0 16px; color:var(--muted); font-size:13.5px; }
+
+      /* ---------- 表单 ---------- */
+      .field{ margin-bottom:16px; }
+      .field label, .field .lab{
+        display:block; font-weight:700; font-size:14.5px; margin-bottom:7px;
+      }
+      .field .hint{ font-weight:400; color:var(--muted); font-size:12.5px; margin-top:5px; }
+      .seg{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+      .seg.seg3{ grid-template-columns:1fr 1fr 1fr; }
+      .seg button{
+        min-height:52px;
+        border:1.5px solid var(--line);
+        background:var(--surface-2);
+        color:var(--ink);
+        border-radius:12px;
+        font:inherit; font-size:16px; font-weight:700;
+        cursor:pointer; padding:8px 6px;
+      }
+      .seg button small{ display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:1px; }
+      .seg button[aria-pressed="true"]{
+        border-color:var(--accent);
+        background:var(--accent-soft);
+        color:var(--ink);
+        box-shadow:inset 0 0 0 1px var(--accent);
+      }
+      .seg button[aria-pressed="true"] small{ color:var(--accent); }
+      .row2{ display:grid; grid-template-columns:minmax(0,1fr) 108px; gap:8px; }
+      input[type="number"], select{
+        width:100%;
+        min-height:48px;
+        font:inherit; font-size:16px;
+        color:var(--ink);
+        background:var(--surface);
+        border:1.5px solid var(--line);
+        border-radius:10px;
+        padding:8px 12px;
+      }
+      input[type="number"]:focus, select:focus{
+        outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent);
+      }
+      .with-unit{ position:relative; }
+      .with-unit input{ padding-right:64px; }
+      .with-unit .unit{
+        position:absolute; right:12px; top:50%; transform:translateY(-50%);
+        color:var(--muted); font-size:13.5px; pointer-events:none; white-space:nowrap;
+      }
+      .actions{ display:flex; gap:10px; margin-top:20px; }
+      .btn{
+        font:inherit; font-weight:700; font-size:16px;
+        min-height:50px; border-radius:12px; cursor:pointer;
+        border:1.5px solid var(--line);
+        background:var(--surface-2); color:var(--ink);
+        padding:10px 18px;
+      }
+      .btn.primary{
+        flex:1; background:var(--accent); border-color:var(--accent); color:var(--accent-ink);
+        font-size:17px;
+      }
+      .btn:active{ transform:translateY(1px); }
+      .error{
+        display:none; margin-top:14px; padding:10px 14px;
+        background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn-ink);
+        border-radius:10px; font-size:14px;
+      }
+      .error.show{ display:block; }
+
+      .tests{ margin-top:22px; border-top:1px dashed var(--line); padding-top:16px; }
+      .tests .lab{ font-weight:700; font-size:14.5px; margin-bottom:8px; }
+      .tests .tbtns{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+      .tests button{
+        font:inherit; cursor:pointer; text-align:left;
+        min-height:56px; padding:9px 12px;
+        border-radius:12px; border:1.5px solid var(--line);
+        background:var(--surface); color:var(--ink);
+      }
+      .tests button b{ display:block; font-size:15px; }
+      .tests button span{ font-size:12.5px; color:var(--muted); line-height:1.45; display:block; }
+      .tests button:hover{ border-color:var(--accent); }
+      .tests button.wide{ grid-column:1 / -1; }
+
+      /* ---------- 结果 ---------- */
+      .result-card{ background:var(--panel); color:var(--panel-ink); border-color:transparent; }
+      .result-card h2{ color:var(--panel-ink); }
+      .final{ padding:6px 0 2px; }
+      .final .flab{ font-size:13.5px; color:var(--panel-muted); }
+      .final .amount{
+        font-size:clamp(44px,9vw,60px); font-weight:900; line-height:1.15; color:var(--gold);
+      }
+      .final .amount small{ font-size:22px; font-weight:700; }
+      .final .empty{ font-size:19px; font-weight:700; color:var(--panel-ink); line-height:1.5; padding:10px 0 6px; }
+      .chips{ display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
+      .chip{
+        border:1px solid rgba(255,255,255,.22); border-radius:999px;
+        padding:5px 12px; font-size:13.5px; color:var(--panel-ink);
+      }
+      .chip b{ color:var(--gold); }
+      @media (prefers-color-scheme: light){
+        .chip{ border-color:#33505a; }
+      }
+      .steps{ list-style:none; margin:16px 0 0; padding:0; counter-reset:step; }
+      .steps li{
+        position:relative; padding:0 0 16px 42px;
+      }
+      .steps li::before{
+        counter-increment:step; content:counter(step);
+        position:absolute; left:0; top:1px;
+        width:28px; height:28px; border-radius:50%;
+        background:var(--accent); color:#fff;
+        font-size:14px; font-weight:900;
+        display:flex; align-items:center; justify-content:center;
+      }
+      @media (prefers-color-scheme: dark){ .steps li::before{ color:#08130f; } }
+      .steps li::after{
+        content:""; position:absolute; left:13.5px; top:34px; bottom:2px;
+        width:1.5px; background:rgba(140,170,160,.35);
+      }
+      .steps li:last-child::after{ display:none; }
+      .steps .st{ font-weight:700; font-size:15px; }
+      .steps .sd{ color:var(--panel-muted); font-size:14px; margin-top:2px; }
+      .steps .sd b{ color:var(--panel-ink); }
+      .copyrow{ margin-top:6px; }
+      .btn.ghost{
+        background:transparent; color:var(--panel-ink); border-color:rgba(255,255,255,.3);
+        min-height:44px; font-size:14.5px;
+      }
+      @media (prefers-color-scheme: light){ .btn.ghost{ border-color:#33505a; } }
+      .copied{ font-size:13px; color:var(--gold); margin-left:10px; }
+
+      /* ---------- 规则与测试记录 ---------- */
+      .below{ margin-top:16px; display:grid; grid-template-columns:1fr; gap:16px; }
+      @media (min-width:900px){ .below{ grid-template-columns:1fr 1fr; } }
+      .formula{
+        background:var(--surface-2); border:1px solid var(--line); border-radius:10px;
+        padding:12px 14px; font-size:15px; margin-bottom:10px;
+      }
+      .formula b{ color:var(--accent); }
+      ul.rules{ margin:10px 0 0; padding-left:1.25em; font-size:14.5px; }
+      ul.rules li{ margin-bottom:7px; }
+      ul.rules b{ color:var(--accent); }
+
+      table{ width:100%; border-collapse:collapse; font-size:14px; }
+      th, td{ padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+      th{ font-size:13px; color:var(--muted); font-weight:700; }
+      td.res{ font-weight:900; }
+      .ok{ color:var(--accent); font-weight:900; }
+      .pending{ color:var(--muted); }
+      tr.done td{ background:var(--accent-soft); }
+      @media (max-width:700px){
+        table, tbody, tr, td{ display:block; width:100%; }
+        thead{ display:none; }
+        tr{ border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin-bottom:12px; }
+        td{ border-bottom:none; padding:4px 0; display:flex; justify-content:space-between; gap:14px; }
+        td::before{ content:attr(data-label); color:var(--muted); font-size:13px; flex-shrink:0; }
+        td span{ text-align:right; }
+      }
+      footer{ margin-top:22px; color:var(--muted); font-size:13px; text-align:center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>柯冬云的运费计算器</h1>
+        <p>公路货运运费计算：输入<b>重量、里程、一级基准运价</b>，再选<b>货物等级</b>就能算出运费。一级为基准，二级加成 15%、三级加成 30%。体积大的轻货会先判断是不是<b>轻泡货物</b>，再按规则取整计费重量和里程。</p>
+      </header>
+
+      <div class="grid">
+        <!-- ============ 输入区 ============ -->
+        <section class="card form-card" aria-label="输入数据">
+          <h2>填数据</h2>
+          <p class="sub">带 * 的是必填，体积可以不填。</p>
+
+          <div class="field">
+            <span class="lab" id="typeLab">运输类型 *</span>
+            <div class="seg" role="group" aria-labelledby="typeLab">
+              <button type="button" id="btnLingdan" aria-pressed="true">零担<small>按千克计费</small></button>
+              <button type="button" id="btnZhengpi" aria-pressed="false">整批（整车）<small>按吨计费</small></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="lab" id="gradeLab">货物等级 *</span>
+            <div class="seg seg3" role="group" aria-labelledby="gradeLab">
+              <button type="button" id="btnGrade1" aria-pressed="true">一级<small>基准 ×1</small></button>
+              <button type="button" id="btnGrade2" aria-pressed="false">二级<small>加成 15% · ×1.15</small></button>
+              <button type="button" id="btnGrade3" aria-pressed="false">三级<small>加成 30% · ×1.30</small></button>
+            </div>
+            <div class="hint">运价填的是一级基准价：二级费率 = 一级 × (1 + 15%)，三级费率 = 一级 × (1 + 30%)，计算时自动换算。</div>
+          </div>
+
+          <div class="field">
+            <label for="weight">实际重量 *</label>
+            <div class="row2">
+              <input type="number" id="weight" inputmode="decimal" min="0" step="any" value="500" />
+              <select id="weightUnit" aria-label="重量单位">
+                <option value="kg" selected>千克 kg</option>
+                <option value="t">吨 t</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="volume">体积（可选）</label>
+            <div class="with-unit">
+              <input type="number" id="volume" inputmode="decimal" min="0" step="any" placeholder="不填就不判断轻泡" />
+              <span class="unit">m³</span>
+            </div>
+            <div class="hint">填了体积，会先算 实际重量 ÷ 体积：小于 333 kg/m³ 就是轻泡货物，改按 333 × 体积 算计费重量。</div>
+          </div>
+
+          <div class="field">
+            <label for="distance">运输里程 *</label>
+            <div class="with-unit">
+              <input type="number" id="distance" inputmode="decimal" min="0" step="any" value="150" />
+              <span class="unit">km</span>
+            </div>
+            <div class="hint">计费里程：小数部分不足 1 公里按 1 公里算（向上取整）。</div>
+          </div>
+
+          <div class="field">
+            <label for="rate" id="rateLabel">零担一级基准运价 *</label>
+            <div class="with-unit">
+              <input type="number" id="rate" inputmode="decimal" min="0" step="any" value="0.002" />
+              <span class="unit" id="rateUnit">元/(kg·km)</span>
+            </div>
+            <div class="hint" id="rateHint">这里永远填一级的价。选了二级、三级，下面会自动算出调整后费率，不用自己改这个数。</div>
+          </div>
+
+          <div class="field">
+            <label for="other">其他费用</label>
+            <div class="with-unit">
+              <input type="number" id="other" inputmode="decimal" min="0" step="any" value="50" />
+              <span class="unit">元</span>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn primary" id="calcBtn">计算运费</button>
+            <button type="button" class="btn" id="resetBtn">清空</button>
+          </div>
+          <div class="error" id="errorBox" role="alert"></div>
+
+          <div class="tests">
+            <div class="lab">作业测试数据（一键填入）</div>
+            <div class="tbtns">
+              <button type="button" id="test1Btn"><b>测试 1 · 零担 · 一级</b><span>500kg · 150km · 一级运价 0.002 · 其他 50 元</span></button>
+              <button type="button" id="test2Btn"><b>测试 2 · 整批 · 一级</b><span>5.5 吨 · 320km · 一级运价 0.45 · 其他 80 元</span></button>
+              <button type="button" id="test3Btn" class="wide"><b>测试 3 · 零担 · 三级 · 轻泡（例4 毛绒玩具）</b><span>370.6kg · 体积 1.28m³ · 120km · 一级运价 0.0025 · 三级加成 30% · 其他 0 元 → 应为 166 元</span></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ 结果区 ============ -->
+        <section class="card result-card" aria-label="计算结果">
+          <h2>计算结果</h2>
+          <div class="final" id="finalBox">
+            <div class="flab">最终运费（四舍五入到整数）</div>
+            <div class="amount num" id="finalAmount">—</div>
+          </div>
+          <div class="chips" id="chips"></div>
+          <ol class="steps" id="steps"></ol>
+          <div class="copyrow">
+            <button type="button" class="btn ghost" id="copyBtn">复制计算过程</button>
+            <span class="copied" id="copiedTip"></span>
+          </div>
+        </section>
+      </div>
+
+      <div class="below">
+        <!-- ============ 规则速记 ============ -->
+        <section class="card" aria-label="计费规则">
+          <h2>公式和规则速记</h2>
+          <p class="sub">老师追问时，照着这里说就行。</p>
+          <div class="formula">整车运费 = <b>调整后费率 × 计费重量（吨）× 计费里程</b> + 其他费用</div>
+          <div class="formula">零担运费 = <b>调整后费率 × 计费重量（千克）× 计费里程</b> + 其他费用</div>
+          <div class="formula">调整后费率 = <b>一级基准运价 × 等级系数</b>（一级 ×1，二级 ×1.15，三级 ×1.30）</div>
+          <ul class="rules">
+            <li><b>货物等级：</b>一级为基准（×1）；二级在一级基础上加成 15%，即 1 + 15% = ×1.15；三级加成 30%，即 1 + 30% = ×1.30。先把一级运价换成调整后费率，再代入运费公式。</li>
+            <li><b>整批按吨：</b>吨以下算到 100 千克，尾数四舍五入。比如 5.54 吨 → 5.5 吨，5.56 吨 → 5.6 吨。</li>
+            <li><b>零担按千克：</b>最少 1 千克，不足 1 千克的部分四舍五入。</li>
+            <li><b>轻泡货物：</b>实际重量 ÷ 体积 &lt; 333 kg/m³，说明货又轻又占地方，计费重量改成 333 × 体积。</li>
+            <li><b>计费里程：</b>不足 1 公里的部分进整为 1 公里。</li>
+            <li><b>最终运费：</b>四舍五入，保留到整数元。</li>
+          </ul>
+        </section>
+
+        <!-- ============ 测试记录 ============ -->
+        <section class="card" aria-label="测试记录">
+          <h2>测试记录</h2>
+          <p class="sub">点左边的测试按钮，小程序结果会自动填到这里，和手工验算对比。</p>
+          <table>
+            <thead>
+              <tr>
+                <th>测试</th><th>类型</th><th>等级</th><th>重量</th><th>里程</th><th>一级运价</th><th>其他</th>
+                <th>小程序结果</th><th>手工验算</th><th>是否一致</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="row1">
+                <td data-label="测试"><span>1</span></td>
+                <td data-label="类型"><span>零担</span></td>
+                <td data-label="等级"><span>一级</span></td>
+                <td data-label="重量"><span class="num">500kg</span></td>
+                <td data-label="里程"><span class="num">150km</span></td>
+                <td data-label="一级运价"><span class="num">0.002</span></td>
+                <td data-label="其他"><span class="num">50 元</span></td>
+                <td data-label="小程序结果"><span class="res num" id="res1">—</span></td>
+                <td data-label="手工验算"><span class="num">费率 0.002×1＝0.002；0.002×500×150＋50＝200 元</span></td>
+                <td data-label="是否一致"><span id="ok1" class="pending">未测试</span></td>
+              </tr>
+              <tr id="row2">
+                <td data-label="测试"><span>2</span></td>
+                <td data-label="类型"><span>整批</span></td>
+                <td data-label="等级"><span>一级</span></td>
+                <td data-label="重量"><span class="num">5.5 吨</span></td>
+                <td data-label="里程"><span class="num">320km</span></td>
+                <td data-label="一级运价"><span class="num">0.45</span></td>
+                <td data-label="其他"><span class="num">80 元</span></td>
+                <td data-label="小程序结果"><span class="res num" id="res2">—</span></td>
+                <td data-label="手工验算"><span class="num">费率 0.45×1＝0.45；0.45×5.5×320＋80＝872 元</span></td>
+                <td data-label="是否一致"><span id="ok2" class="pending">未测试</span></td>
+              </tr>
+              <tr id="row3">
+                <td data-label="测试"><span>3</span></td>
+                <td data-label="类型"><span>零担</span></td>
+                <td data-label="等级"><span>三级</span></td>
+                <td data-label="重量"><span class="num">370.6kg · 体积 1.28m³</span></td>
+                <td data-label="里程"><span class="num">120km</span></td>
+                <td data-label="一级运价"><span class="num">0.0025</span></td>
+                <td data-label="其他"><span class="num">0 元</span></td>
+                <td data-label="小程序结果"><span class="res num" id="res3">—</span></td>
+                <td data-label="手工验算"><span class="num">轻泡：370.6÷1.28＝289.53＜333，计费重量 333×1.28＝426.24→426kg；费率 0.0025×1.30＝0.00325；0.00325×426×120＝166.14→166 元</span></td>
+                <td data-label="是否一致"><span id="ok3" class="pending">未测试</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <footer>公路货运计价标准：轻泡货物界限 333 kg/m³ · 整批以吨计、零担以千克计 · 一级基准，二级 +15%，三级 +30%</footer>
+    </div>
+
+    <script>
+      var state = { type: 'lingdan', grade: 1 }; // type: 'lingdan' 零担 | 'zhengpi' 整批; grade: 1|2|3
+      var GRADES = {
+        1: { name: '一级', mult: 1,    multText: '×1',    bonusText: '基准，不加成' },
+        2: { name: '二级', mult: 1.15, multText: '×1.15', bonusText: '加成 15%（1 + 15%）' },
+        3: { name: '三级', mult: 1.30, multText: '×1.30', bonusText: '加成 30%（1 + 30%）' }
+      };
+      var lastText = '';
+
+      function $(id){ return document.getElementById(id); }
+      function num(id){
+        var v = parseFloat($(id).value);
+        return isNaN(v) ? null : v;
+      }
+      // 去掉多余小数尾巴后显示，最多 d 位小数
+      function fmt(n, d){
+        if (d === undefined) d = 2;
+        var v = Number(n.toFixed(d));
+        return v.toLocaleString('zh-CN', { maximumFractionDigits: d });
+      }
+      // 费率专用：保留足够精度（0.00325 不能被截成 0.0033）
+      function fmtRate(n){
+        var v = Number(n.toFixed(6));
+        return v.toLocaleString('zh-CN', { maximumFractionDigits: 6 });
+      }
+      function fmtMoney(n){ return Math.round(n).toLocaleString('zh-CN'); }
+
+      function setType(t){
+        state.type = t;
+        $('btnLingdan').setAttribute('aria-pressed', t === 'lingdan' ? 'true' : 'false');
+        $('btnZhengpi').setAttribute('aria-pressed', t === 'zhengpi' ? 'true' : 'false');
+        if (t === 'zhengpi'){
+          $('rateLabel').textContent = '整批一级基准运价 *';
+          $('rateUnit').textContent = '元/(吨·km)';
+        } else {
+          $('rateLabel').textContent = '零担一级基准运价 *';
+          $('rateUnit').textContent = '元/(kg·km)';
+        }
+      }
+
+      function setGrade(g){
+        state.grade = g;
+        $('btnGrade1').setAttribute('aria-pressed', g === 1 ? 'true' : 'false');
+        $('btnGrade2').setAttribute('aria-pressed', g === 2 ? 'true' : 'false');
+        $('btnGrade3').setAttribute('aria-pressed', g === 3 ? 'true' : 'false');
+      }
+
+      function showError(msg){
+        var box = $('errorBox');
+        if (msg){ box.textContent = msg; box.classList.add('show'); }
+        else { box.textContent = ''; box.classList.remove('show'); }
+      }
+
+      function calculate(){
+        var w = num('weight');
+        var unit = $('weightUnit').value;
+        var vol = num('volume');
+        var dist = num('distance');
+        var rate = num('rate');
+        var other = num('other');
+        if (other === null) other = 0;
+
+        if (w === null || w <= 0){ showError('实际重量还没填对：要填一个大于 0 的数字。'); return null; }
+        if (dist === null || dist <= 0){ showError('运输里程还没填对：要填一个大于 0 的数字。'); return null; }
+        if (rate === null || rate < 0){ showError('一级基准运价还没填对：要填一个不小于 0 的数字。'); return null; }
+        if (other < 0){ showError('其他费用不能是负数。'); return null; }
+        if (vol !== null && vol < 0){ showError('体积不能是负数；不想判断轻泡就把体积清空。'); return null; }
+        showError('');
+
+        var grade = GRADES[state.grade];
+        var adjustedRate = rate * grade.mult;
+
+        var steps = [];
+        var lines = [];
+        lines.push('货物等级：' + grade.name + '（' + grade.bonusText + '，系数 ' + grade.multText + '）');
+        lines.push('一级基准运价：' + fmtRate(rate));
+
+        // 第 1 步：实际重量统一换成千克
+        var actualKg = unit === 't' ? w * 1000 : w;
+        var s1 = unit === 't'
+          ? '输入的是 ' + fmt(w, 3) + ' 吨，先换成千克：' + fmt(w, 3) + ' × 1000 = <b>' + fmt(actualKg) + ' kg</b>。'
+          : '输入的就是千克：实际重量 <b>' + fmt(actualKg) + ' kg</b>。';
+        steps.push({ t: '实际重量换算', d: s1 });
+        lines.push('实际重量：' + fmt(actualKg) + ' kg');
+
+        // 第 2 步：轻泡判断
+        var isLight = false;
+        var rawBillingKg = actualKg;
+        if (vol !== null && vol > 0){
+          var density = actualKg / vol;
+          if (density < 333){
+            isLight = true;
+            rawBillingKg = 333 * vol;
+            steps.push({ t: '判断轻泡货物：是轻泡货',
+              d: '密度 = ' + fmt(actualKg) + ' ÷ ' + fmt(vol, 3) + ' = <b>' + fmt(density) + ' kg/m³</b>，小于 333，说明货又轻又占地方。计费重量改按体积算：333 × ' + fmt(vol, 3) + ' = <b>' + fmt(rawBillingKg) + ' kg</b>。' });
+            lines.push('轻泡判断：密度 ' + fmt(density) + ' kg/m³ < 333，是轻泡货物，计费重量 = 333 × ' + fmt(vol, 3) + ' = ' + fmt(rawBillingKg) + ' kg');
+          } else {
+            steps.push({ t: '判断轻泡货物：不是轻泡货',
+              d: '密度 = ' + fmt(actualKg) + ' ÷ ' + fmt(vol, 3) + ' = <b>' + fmt(density) + ' kg/m³</b>，不小于 333，按实际重量计费：<b>' + fmt(actualKg) + ' kg</b>。' });
+            lines.push('轻泡判断：密度 ' + fmt(density) + ' kg/m³ ≥ 333，不是轻泡货物，按实际重量计费');
+          }
+        } else {
+          steps.push({ t: '判断轻泡货物：未填体积，跳过',
+            d: '没有填体积，就不判断轻泡，直接按实际重量 <b>' + fmt(actualKg) + ' kg</b> 计费。' });
+          lines.push('轻泡判断：未填体积，按实际重量计费');
+        }
+
+        // 第 3 步：计费重量取整
+        var billingWeight, billingText;
+        if (state.type === 'zhengpi'){
+          var roundedKg = Math.round(rawBillingKg / 100) * 100;
+          var tons = roundedKg / 1000;
+          billingWeight = tons;
+          billingText = fmt(tons, 1) + ' 吨';
+          steps.push({ t: '算计费重量（整批按吨）',
+            d: '整批吨以下算到 100 千克、尾数四舍五入：' + fmt(rawBillingKg) + ' kg → <b>' + fmt(roundedKg) + ' kg</b>，换成吨就是 <b>' + fmt(tons, 1) + ' 吨</b>。' });
+          lines.push('计费重量：' + fmt(tons, 1) + ' 吨（' + fmt(roundedKg) + ' kg）');
+        } else {
+          var kg = Math.round(rawBillingKg);
+          if (kg < 1) kg = 1;
+          billingWeight = kg;
+          billingText = fmt(kg, 0) + ' kg';
+          steps.push({ t: '算计费重量（零担按千克）',
+            d: '零担以千克为单位，不足 1 千克四舍五入、最少 1 千克：' + fmt(rawBillingKg) + ' kg → <b>' + fmt(kg, 0) + ' kg</b>。' });
+          lines.push('计费重量：' + fmt(kg, 0) + ' kg');
+        }
+
+        // 第 4 步：计费里程取整
+        var billingKm = Math.ceil(dist);
+        if (billingKm < 1) billingKm = 1;
+        steps.push({ t: '算计费里程',
+          d: billingKm === dist
+            ? '里程正好是整数：计费里程 <b>' + fmt(billingKm, 0) + ' km</b>。'
+            : '不足 1 公里的部分进整为 1 公里：' + fmt(dist, 2) + ' km → <b>' + fmt(billingKm, 0) + ' km</b>。' });
+        lines.push('计费里程：' + fmt(billingKm, 0) + ' km');
+
+        // 第 5 步：货物等级加成 → 调整后费率
+        steps.push({ t: '货物等级与费率调整',
+          d: '货物等级是 <b>' + grade.name + '</b>，等级加成：<b>' + grade.bonusText + '</b>。一级基准运价 ' + fmtRate(rate) + ' ' + grade.multText + ' = 调整后费率 <b>' + fmtRate(adjustedRate) + '</b>。后面算运费要用这个调整后费率，不是直接用一级价。' });
+        lines.push('等级加成：' + grade.name + ' ' + grade.bonusText + '，系数 ' + grade.multText);
+        lines.push('调整后费率：' + fmtRate(rate) + ' ' + grade.multText + ' = ' + fmtRate(adjustedRate));
+
+        // 第 6 步：代入公式（用调整后费率）
+        var freightRaw = adjustedRate * billingWeight * billingKm;
+        var totalRaw = freightRaw + other;
+        var finalFee = Math.round(totalRaw);
+        var typeName = state.type === 'zhengpi' ? '整批' : '零担';
+        var formula = typeName + '运费 = ' + fmtRate(adjustedRate) + ' × ' + billingText.replace(' ', '') + ' × ' + fmt(billingKm, 0) + 'km + ' + fmt(other) + ' = ' + fmt(totalRaw) + ' 元';
+        steps.push({ t: '代入公式算运费',
+          d: typeName + '运费 = 调整后费率 × 计费重量 × 计费里程 + 其他费用<br>= ' + fmtRate(adjustedRate) + ' × ' + billingText + ' × ' + fmt(billingKm, 0) + ' km + ' + fmt(other) + ' 元 = <b>' + fmt(totalRaw) + ' 元</b>。' });
+        steps.push({ t: '最终运费取整',
+          d: '四舍五入保留到整数：<b>' + fmtMoney(finalFee) + ' 元</b>。' });
+        lines.push('计算：' + formula);
+        lines.push('最终运费：' + fmtMoney(finalFee) + ' 元');
+
+        // 渲染
+        $('finalAmount').innerHTML = fmtMoney(finalFee) + ' <small>元</small>';
+        $('chips').innerHTML =
+          '<span class="chip">类型 <b>' + typeName + '</b></span>' +
+          '<span class="chip">等级 <b>' + grade.name + '</b></span>' +
+          '<span class="chip">计费重量 <b>' + billingText + '</b></span>' +
+          '<span class="chip">计费里程 <b>' + fmt(billingKm, 0) + ' km</b></span>' +
+          '<span class="chip">调整后费率 <b>' + fmtRate(adjustedRate) + '</b></span>' +
+          '<span class="chip">货物 <b>' + (isLight ? '轻泡货物' : '普通货物') + '</b></span>';
+        var html = '';
+        for (var i = 0; i < steps.length; i++){
+          html += '<li><div class="st">' + steps[i].t + '</div><div class="sd">' + steps[i].d + '</div></li>';
+        }
+        $('steps').innerHTML = html;
+        lastText = '柯冬云的运费计算器\n' + lines.join('\n');
+        $('copiedTip').textContent = '';
+        return finalFee;
+      }
+
+      function fillTest(n){
+        if (n === 1){
+          setType('lingdan'); setGrade(1);
+          $('weight').value = 500; $('weightUnit').value = 'kg';
+          $('volume').value = ''; $('distance').value = 150;
+          $('rate').value = 0.002; $('other').value = 50;
+          var r1 = calculate();
+          if (r1 !== null){
+            $('res1').textContent = r1.toLocaleString('zh-CN') + ' 元';
+            var ok = r1 === 200;
+            $('ok1').textContent = ok ? '一致 ✓' : '不一致';
+            $('ok1').className = ok ? 'ok' : 'pending';
+            $('row1').classList.add('done');
+          }
+        } else if (n === 2) {
+          setType('zhengpi'); setGrade(1);
+          $('weight').value = 5.5; $('weightUnit').value = 't';
+          $('volume').value = ''; $('distance').value = 320;
+          $('rate').value = 0.45; $('other').value = 80;
+          var r2 = calculate();
+          if (r2 !== null){
+            $('res2').textContent = r2.toLocaleString('zh-CN') + ' 元';
+            var ok2 = r2 === 872;
+            $('ok2').textContent = ok2 ? '一致 ✓' : '不一致';
+            $('ok2').className = ok2 ? 'ok' : 'pending';
+            $('row2').classList.add('done');
+          }
+        } else if (n === 3) {
+          setType('lingdan'); setGrade(3);
+          $('weight').value = 370.6; $('weightUnit').value = 'kg';
+          $('volume').value = 1.28; $('distance').value = 120;
+          $('rate').value = 0.0025; $('other').value = 0;
+          var r3 = calculate();
+          if (r3 !== null){
+            $('res3').textContent = r3.toLocaleString('zh-CN') + ' 元';
+            var ok3 = r3 === 166;
+            $('ok3').textContent = ok3 ? '一致 ✓' : '不一致';
+            $('ok3').className = ok3 ? 'ok' : 'pending';
+            $('row3').classList.add('done');
+          }
+        }
+      }
+
+      $('btnLingdan').addEventListener('click', function(){ setType('lingdan'); });
+      $('btnZhengpi').addEventListener('click', function(){ setType('zhengpi'); });
+      $('btnGrade1').addEventListener('click', function(){ setGrade(1); });
+      $('btnGrade2').addEventListener('click', function(){ setGrade(2); });
+      $('btnGrade3').addEventListener('click', function(){ setGrade(3); });
+      $('calcBtn').addEventListener('click', calculate);
+      $('resetBtn').addEventListener('click', function(){
+        $('weight').value = ''; $('volume').value = ''; $('distance').value = '';
+        $('rate').value = ''; $('other').value = '';
+        setGrade(1);
+        showError('');
+        $('finalAmount').textContent = '—';
+        $('chips').innerHTML = ''; $('steps').innerHTML = ''; lastText = '';
+      });
+      $('test1Btn').addEventListener('click', function(){ fillTest(1); });
+      $('test2Btn').addEventListener('click', function(){ fillTest(2); });
+      $('test3Btn').addEventListener('click', function(){ fillTest(3); });
+      $('copyBtn').addEventListener('click', function(){
+        if (!lastText){ $('copiedTip').textContent = '先点一次「计算运费」'; return; }
+        function done(){ $('copiedTip').textContent = '已复制，去作业文档里粘贴就行'; }
+        if (navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(lastText).then(done, function(){ fallbackCopy(); });
+        } else { fallbackCopy(); }
+        function fallbackCopy(){
+          var ta = document.createElement('textarea');
+          ta.value = lastText; document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); done(); } catch(e){ $('copiedTip').textContent = '复制失败，截图结果区也行'; }
+          document.body.removeChild(ta);
+        }
+      });
+
+      // 打开页面先按测试 1 算一次，方便直接截图
+      setType('lingdan');
+      setGrade(1);
+      fillTest(1);
+    </script>
+  </body>
+</html>
